@@ -9,7 +9,7 @@
 
 🌐 **在线演示**：[ifmay.com](https://ifmay.com)（点顶栏 AI，或打开任一文章看右侧「边读边聊」）
 📦 **仓库**：[github.com/xionglabs/site-ai-avatar](https://github.com/xionglabs/site-ai-avatar)
-✍️ **作者**：大熊，财经媒体人转 AI 探索者 · [大熊AI理想国 ifmay.com](https://ifmay.com) · [公众号文章整理成书工具](https://wechat.ifmay.com)
+✍️ **作者**：大熊 @ [大熊AI理想国 ifmay.com](https://ifmay.com) · [公众号文章整理成书工具](https://wechat.ifmay.com)
 
 [English README](README.en.md)
 

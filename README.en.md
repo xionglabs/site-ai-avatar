@@ -13,6 +13,14 @@
 
 [中文 README](README.md)
 
+## Screenshots
+
+Live on the demo site [ifmay.com](https://ifmay.com): the site-wide AI avatar chat on the left, "chat while reading" on article pages on the right.
+
+| Site-wide AI avatar | Chat while reading |
+|---|---|
+| ![Site-wide AI avatar: answers grounded in your articles, with source links](docs/site-avatar.png) | ![Chat while reading: follow up on the current article in the sidebar](docs/read-alongside.png) |
+
 ---
 
 ## What is this? (plain-English version)
@@ -27,8 +35,6 @@ You have published a lot; readers cannot find it and search engines only half-un
 - **Free to start** on Cloudflare's free tier; bring your own API key (OpenAI / DeepSeek / Gemini…) in the admin page for a better model
 
 Unlike a full open-source blog you must fork and migrate to, this is a **standalone widget**: your site stays exactly as it is, plus one line.
-
-> Screenshot placeholder: demo chat panel and article-page chat screenshots to be added under `docs/` — PRs welcome.
 
 ---
 

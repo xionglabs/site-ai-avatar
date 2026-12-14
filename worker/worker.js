@@ -62,11 +62,17 @@ if (env.INDEX_URL) s.indexUrl = env.INDEX_URL;
 if (env.CONFIG) {
 try {
 const raw = await env.CONFIG.get('settings');
-if (raw) Object.assign(s, JSON.parse(raw));
+if (raw) { const kv = JSON.parse(raw);
+for (const k of ['siteName','ownerName','siteIntro','systemPrompt','provider','baseUrl','model','indexUrl','synonyms','apiKey'])
+if (k in kv) s[k] = kv[k]; }
 } catch { /* KV unavailable: env config still works */}
 }
 // API key: KV-stored key wins so the admin page can rotate it; env is fallback.
 s.apiKey = s.apiKey || env.AI_API_KEY || env.GEMINI_API_KEY || '';
+if (!['workers-ai','openai','gemini'].includes(s.provider)) s.provider = 'workers-ai';
+s.baseUrl = validBaseUrl(s.baseUrl) || 'https://api.openai.com/v1';
+s.indexUrl = s.indexUrl ? (validBaseUrl(s.indexUrl) || '') : '';
+if (!Array.isArray(s.synonyms)) s.synonyms = [];
 return s;
 }
 
@@ -260,7 +266,7 @@ await pipeSse(r.body, (j) => j.choices?.[0]?.delta?.content || '', emit);
 async function runGemini(settings, system, messages, emit) {
 const model = settings.model || 'gemini-flash-lite-latest';
 const r = await fetch(
-`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
+`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
 {
 method: 'POST',
 headers: { 'content-type': 'application/json', 'x-goog-api-key': settings.apiKey},
@@ -284,19 +290,30 @@ const upstream = await env.AI.run(model, { messages, stream: true, max_tokens: 1
 await pipeSse(upstream, (j) => j.response || '', emit);
 }
 
-function rateLimited(req, env) {
-const limit = Number(env.RATE_LIMIT_PER_MIN || 20);
+function rateLimited(req, env, limitOverride, scope = 'chat') {
+const limit = limitOverride ?? Number(env.RATE_LIMIT_PER_MIN || 20);
 if (!limit) return false;
-const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || 'local';
+const ip = req.headers.get('cf-connecting-ip') || 'local';
+const key = scope + ':' + ip;
 const now = Date.now();
-const bucket = (rateBuckets.get(ip) || []).filter((t) => now - t < 60000);
+const bucket = (rateBuckets.get(key) || []).filter((t) => now - t < 60000);
 bucket.push(now);
-rateBuckets.set(ip, bucket);
+rateBuckets.set(key, bucket);
 if (rateBuckets.size > 10000) rateBuckets.clear();
 return bucket.length > limit;
 }
+function bodyTooLarge(req) {
+return Number(req.headers.get('content-length') || 0) > 65536;
+}
+function timingSafeEqual(a, b) {
+if (a.length !== b.length) return false;
+let diff = 0;
+for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+return diff === 0;
+}
 
 async function handleChat(req, env, cors) {
+if (bodyTooLarge(req)) return json(413, { error: '请求太大'}, cors);
 if (rateLimited(req, env)) return json(429, { error: '提问太频繁，请稍后再试'}, cors);
 let body;
 try { body = await req.json();} catch { return json(400, { error: '请求格式不对'}, cors);}
@@ -347,7 +364,7 @@ if (!env.ADMIN_PASSWORD) return false;
 const t = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
 const [exp, sig] = t.split('.');
 if (!exp ||!sig || Number(exp) < Date.now()) return false;
-return sig === await hmac(env.ADMIN_PASSWORD, exp);
+return timingSafeEqual(sig, await hmac(env.ADMIN_PASSWORD, exp));
 }
 
 // ---- upstream model list: OpenAI-compatible GET {base}/models, Gemini GET /v1beta/models ----
@@ -383,8 +400,12 @@ return models.filter((m) => m.id && !seen.has(m.id) && seen.add(m.id))
 async function handleAdminApi(req, env, cors, pathname) {
 if (pathname === '/api/admin/login') {
 if (!env.ADMIN_PASSWORD) return json(503, { error: '未设置 ADMIN_PASSWORD'}, cors);
+if (bodyTooLarge(req)) return json(413, { error: '请求太大'}, cors);
+if (rateLimited(req, env, 10, 'login')) return json(429, { error: '尝试太频繁，请稍后再试'}, cors);
 const body = await req.json().catch(() => ({}));
-if (body.password!== env.ADMIN_PASSWORD) return json(401, { error: '口令不对'}, cors);
+const given = typeof body.password === 'string' ? body.password : '';
+if (!timingSafeEqual(await hmac('login', given), await hmac('login', env.ADMIN_PASSWORD)))
+return json(401, { error: '口令不对'}, cors);
 return json(200, { token: await makeToken(env)}, cors);
 }
 if (!(await checkToken(env, req))) return json(401, { error: '请先登录'}, cors);
@@ -415,10 +436,40 @@ const body = await req.json().catch(() => null);
 if (!body || typeof body!== 'object') return json(400, { error: '格式不对'}, cors);
 const prev = await loadSettings(env);
 const next = {...prev};
-for (const k of ['siteName', 'ownerName', 'siteIntro', 'systemPrompt', 'provider', 'baseUrl', 'model', 'indexUrl', 'synonyms']) {
-if (k in body) next[k] = body[k];
+const caps = { siteName: 100, ownerName: 100, siteIntro: 2000, systemPrompt: 8000, model: 200 };
+for (const k of Object.keys(caps)) {
+if (k in body) {
+if (typeof body[k] !== 'string' || body[k].length > caps[k]) return json(400, { error: k + ' 格式不对或太长'}, cors);
+next[k] = body[k];
 }
-if (body.apiKey && body.apiKey!== '••••••••') next.apiKey = body.apiKey;
+}
+if ('provider' in body) {
+if (!['workers-ai','openai','gemini'].includes(body.provider)) return json(400, { error: 'provider 不对'}, cors);
+next.provider = body.provider;
+}
+for (const k of ['baseUrl', 'indexUrl']) {
+if (k in body) {
+const v = typeof body[k] === 'string' ? body[k].trim() : '';
+if (v && !validBaseUrl(v)) return json(400, { error: k + ' 需 https:// 开头'}, cors);
+next[k] = v;
+}
+}
+if ('synonyms' in body) {
+const syn = body.synonyms;
+const okSyn = Array.isArray(syn) && syn.length <= 50 && syn.every((pair) =>
+Array.isArray(pair) && pair.length === 2 && pair.every((x) => typeof x === 'string' && x.length <= 200));
+if (!okSyn) return json(400, { error: 'synonyms 格式不对'}, cors);
+next.synonyms = syn;
+}
+// Only persist a key that was typed here or already in KV — never copy an
+// env/secret key into KV plaintext as a side effect of saving other fields.
+let kvKey = '';
+try { kvKey = (JSON.parse(await env.CONFIG.get('settings') || '{}').apiKey) || ''; } catch {}
+if (typeof body.apiKey === 'string' && body.apiKey && body.apiKey !== '••••••••') {
+if (body.apiKey.length > 500) return json(400, { error: 'API key 太长'}, cors);
+next.apiKey = body.apiKey;
+} else if (kvKey) next.apiKey = kvKey;
+else delete next.apiKey;
 delete next.hasKv;
 await env.CONFIG.put('settings', JSON.stringify(next));
 indexCache = { url: '', data: null, at: 0};
@@ -466,7 +517,8 @@ async function fetchModels(){modelsHint=document.getElementById('models-hint');m
 try{const r=await fetch('/api/admin/models',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},
 body:JSON.stringify({provider:form.provider.value,baseUrl:form.baseUrl.value,apiKey:form.apiKey.value})});
 const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);
-document.getElementById('model-list').innerHTML=j.models.map(m=>'<option value="'+m.id.replace(/"/g,'&quot;')+'" label="'+m.label.replace(/"/g,'&quot;')+'">').join('');
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+document.getElementById('model-list').innerHTML=j.models.map(m=>'<option value="'+esc(m.id)+'" label="'+esc(m.label)+'">').join('');
 modelsHint.textContent='已获取 '+j.models.length+' 个模型，点模型名输入框下拉选择，也可手填。'}
 catch(e){modelsHint.textContent='❌ '+e.message}}
 async function save(e){e.preventDefault();const o={};for(const el of form.elements)if(el.name)o[el.name]=el.value;
@@ -481,9 +533,19 @@ const url = new URL(req.url);
 const cors = corsHeaders(req, env);
 if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors});
 if (url.pathname === '/api/chat' && req.method === 'POST') return handleChat(req, env, cors);
-if (url.pathname.startsWith('/api/admin/')) return handleAdminApi(req, env, cors, url.pathname);
+if (url.pathname.startsWith('/api/admin/')) {
+const origin = req.headers.get('origin') || '';
+const adminCors = origin === url.origin ? cors
+: { ...cors, 'access-control-allow-origin': url.origin };
+return handleAdminApi(req, env, adminCors, url.pathname);
+}
 if (url.pathname === '/admin' || url.pathname === '/admin/') {
-return new Response(ADMIN_HTML, { headers: { 'content-type': 'text/html; charset=utf-8'}});
+return new Response(ADMIN_HTML, { headers: {
+'content-type': 'text/html; charset=utf-8',
+'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
+'cache-control': 'no-store',
+}});
 }
 if (url.pathname === '/healthz') return json(200, { ok: true}, cors);
 if (env.ASSETS) return env.ASSETS.fetch(req);

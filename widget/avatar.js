@@ -23,7 +23,7 @@
   cfg.api = cfg.api || '/api/chat';
   cfg.siteName = cfg.siteName || document.title || 'This site';
   cfg.owner = cfg.owner || '';
-  cfg.color = cfg.color || '#0f766e';
+  cfg.color = /^(#[0-9a-f]{3,8}|[a-z]+|rgba?\([0-9., %]+\))$/i.test(cfg.color || '') ? cfg.color : '#0f766e';
   var en = cfg.lang === 'en';
   var T = en ? {
     title: cfg.title || ((cfg.owner ? cfg.owner + "'s " : '') + 'AI Avatar'),

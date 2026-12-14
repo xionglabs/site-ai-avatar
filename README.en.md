@@ -8,8 +8,10 @@
 **One line of code adds an AI avatar to any website.** Readers just ask; the avatar retrieves your own articles first, answers grounded in the original text with source links, and says "not written here" instead of making things up.
 
 🌐 **Live demo**: [ifmay.com](https://ifmay.com) (AI button in the header, or "chat while reading" on article pages)
+
 📦 **Repo**: [github.com/xionglabs/site-ai-avatar](https://github.com/xionglabs/site-ai-avatar)
-✍️ **Author**: Bear, ex-finance journalist turned AI explorer · [Bear AI Utopia · ifmay.com](https://ifmay.com) · [WeChat article book tool](https://wechat.ifmay.com)
+
+✍️ **Author**: Bear @ [Bear AI Utopia](https://ifmay.com)
 
 [中文 README](README.md)
 

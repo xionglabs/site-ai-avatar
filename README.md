@@ -8,8 +8,10 @@
 **一行代码，给任何网站加一个 AI 分身。** 读者不用翻文章，直接问；分身先检索你全站文章，依据原文回答并附上出处链接；站里没写过的，它会明说没写，不编造。
 
 🌐 **在线演示**：[ifmay.com](https://ifmay.com)（点顶栏 AI，或打开任一文章看右侧「边读边聊」）
+
 📦 **仓库**：[github.com/xionglabs/site-ai-avatar](https://github.com/xionglabs/site-ai-avatar)
-✍️ **作者**：大熊 @ [大熊AI理想国 ifmay.com](https://ifmay.com) · [公众号文章整理成书工具](https://wechat.ifmay.com)
+
+✍️ **作者**：大熊 @ [大熊AI理想国](https://ifmay.com)
 
 [English README](README.en.md)
 

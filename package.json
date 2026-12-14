@@ -1,0 +1,13 @@
+{
+  "name": "site-ai-avatar",
+  "version": "0.1.0",
+  "description": "Add an AI avatar to any website: one-line widget + retrieval-grounded chat backend",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build-index": "node cli/build-index.mjs",
+    "test": "node test/smoke.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  }
+}

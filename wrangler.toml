@@ -1,0 +1,22 @@
+name = "site-ai-avatar"
+main = "worker/worker.js"
+compatibility_date = "2025-01-01"
+
+# Workers AI (free tier) — remove if you only use an external API key
+[ai]
+binding = "AI"
+
+# KV for admin-page settings — create: wrangler kv namespace create CONFIG
+# [[kv_namespaces]]
+# binding = "CONFIG"
+# id = "replace-with-your-kv-id"
+
+[vars]
+SITE_NAME = "My Site"
+OWNER_NAME = ""
+SITE_INTRO = ""
+AI_PROVIDER = "workers-ai"
+# INDEX_URL = "https://example.com/index.json"
+# ALLOWED_ORIGINS = "https://example.com"
+
+# Secrets (wrangler secret put ...): ADMIN_PASSWORD, AI_API_KEY

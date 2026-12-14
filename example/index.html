@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>示例站 · Example Site</title></head>
+<body>
+<article>
+<h1>你好，世界</h1>
+<p>这个示例站用来演示 AI 分身。点右下角按钮，问它「这个站是做什么的？」</p>
+</article>
+<!-- One line to embed. Point data-api at your deployed Worker. -->
+<script src="../widget/avatar.js"
+        data-api="http://localhost:8787/api/chat"
+        data-site-name="示例站" data-owner="站主"
+        data-chips="这个站是做什么的？|推荐一篇文章|作者是谁？"></script>
+</body></html>
